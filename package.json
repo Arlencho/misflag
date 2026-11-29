@@ -1,0 +1,49 @@
+{
+  "name": "misflag",
+  "version": "0.1.0",
+  "description": "See which list flagged your domain, and when. Checks wallet and browser blocklists for a domain.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "bin": {
+    "misflag": "dist/src/bin.js"
+  },
+  "files": [
+    "dist/src",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test dist/test/*.test.js",
+    "prepack": "npm run build"
+  },
+  "keywords": [
+    "phishing",
+    "blocklist",
+    "wallet",
+    "metamask",
+    "polkadot",
+    "domain",
+    "crypto"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Arlencho/misflag.git"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "typescript": "6.0.3"
+  }
+}

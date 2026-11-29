@@ -1,0 +1,46 @@
+name: New list source
+description: Propose a wallet or browser blocklist for Misflag to check.
+labels: ["new-source"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Source name
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: List URL or API docs
+    validations:
+      required: true
+  - type: textarea
+    id: format
+    attributes:
+      label: Format and matching rules
+      description: Fields, how parent domains, allow lists and wildcards work, and a link to the provider's own matching code if public.
+    validations:
+      required: true
+  - type: textarea
+    id: terms
+    attributes:
+      label: Licence or terms
+      description: Link to the licence or terms that allow automated lookups by a third party tool.
+    validations:
+      required: true
+  - type: dropdown
+    id: access
+    attributes:
+      label: Access
+      options:
+        - Public file, no key
+        - Public API, free key
+        - Paid or partner access
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Contribution
+      options:
+        - label: I can open a pull request with an adapter, fixture and tests

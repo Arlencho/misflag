@@ -1,0 +1,7 @@
+{
+  "version": 2,
+  "tolerance": 1,
+  "fuzzylist": ["metamask.io", "opensea.io", "myetherwallet.com"],
+  "whitelist": ["metamask.io", "opensea.pro", "safe.badparent.com"],
+  "blacklist": ["evil-wallet.com", "badparent.com", "metamask.io.claim-airdrop.xyz"]
+}

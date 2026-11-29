@@ -1,0 +1,50 @@
+name: Wrong result for a domain
+description: Misflag says a domain is flagged or clear and the list says otherwise.
+labels: ["wrong-result"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this when Misflag reads a list incorrectly. If you think the list entry itself is wrong, report it to that list's maintainers. Misflag only reports what the lists contain.
+  - type: input
+    id: domain
+    attributes:
+      label: Domain
+      placeholder: example.com
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Source
+      options:
+        - MetaMask
+        - Polkadot.js
+        - Google Web Risk
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: direction
+    attributes:
+      label: What went wrong
+      options:
+        - Misflag says flagged, the list does not contain it
+        - Misflag says clear, the list does contain it
+        - Wrong list entry or detail
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output of `misflag check <domain> --json`
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence from the list
+      description: A link to the entry, the line in the list file or the provider's own lookup result, with the time you checked.
+    validations:
+      required: true

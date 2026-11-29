@@ -1,0 +1,13 @@
+Misflag
+Copyright 2026 The Misflag authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Misflag downloads blocklist data at runtime from third parties, including
+MetaMask eth-phishing-detect and polkadot-js/phishing. That data is not
+included in this distribution and remains subject to its owners' terms.
+The test fixtures in test/fixtures are synthetic and are not copied from
+any list.
+
+Misflag is not affiliated with any wallet or list provider. Product names
+are used only to identify the lists that are checked.

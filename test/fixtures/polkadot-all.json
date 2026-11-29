@@ -1,0 +1,5 @@
+{
+  "allow": ["github.io", "*.fleek.co", "good.scamhost.com"],
+  "deny": ["scam-dot.com", "evil.github.io", "scamhost.com", "x.fleek.co", "fleek.co"],
+  "denySub": ["x.com/someaccount"]
+}
