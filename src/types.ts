@@ -11,6 +11,12 @@ export interface ListMatch {
   readonly entry: string;
 }
 
+export type FirstSeen =
+  | { readonly status: "available"; readonly date: string; readonly commit: string; readonly url: string }
+  | { readonly status: "unavailable"; readonly reason: string };
+
+export type HistoryLookup = (source: string, entry: string) => Promise<FirstSeen>;
+
 /** Result returned by every adapter. */
 export interface SourceResult {
   /** Display name of the list source, for example "MetaMask". */
@@ -20,6 +26,7 @@ export interface SourceResult {
   readonly detail: string;
   /** Present when status is "flagged". */
   readonly match?: ListMatch;
+  readonly firstSeen?: FirstSeen;
 }
 
 /** The subset of the global fetch that adapters use. Injected so tests never touch the network. */
@@ -34,6 +41,7 @@ export interface AdapterContext {
   readonly fetch: FetchLike;
   /** Request timeout in milliseconds. */
   readonly timeoutMs: number;
+  readonly history?: HistoryLookup | undefined;
 }
 
 /** A list source. `domain` is already normalised (see normaliseDomain). */
