@@ -72,6 +72,8 @@ The first lookup makes a blobless clone of the source repository's default branc
 
 The search follows the published branch's first-parent history and checks the relevant JSON field at candidate commits. It checks the parent too, so edits elsewhere in the JSON do not count as additions. If an entry was removed and added again, it reports the first addition as "Added <date> in commit <sha>". The date is the commit's recorded committer date. Rewritten history or changes to the list's file path can limit what is found. A fetch or lookup failure shows "Not available" instead of a date from a stale cache.
 
+A cold-cache measurement on 2026-11-30 for the recent MetaMask entry `725e-4c29-5133-c0inbase-list.pages.dev` returned "History lookup timed out" after 30.01 seconds. This measured the history reader with an empty temporary cache, including clone, fetch and search. It did not find an addition date.
+
 Library callers can pass `history: createHistoryLookup()` to `checkDomain`. Import `createHistoryLookup` from `misflag`; it also accepts a cache directory and an optional timeout in milliseconds as its second argument. Tests can inject a `HistoryLookup` function instead.
 
 ### Library

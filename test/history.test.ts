@@ -8,6 +8,36 @@ import { pathToFileURL } from "node:url";
 import { createHistoryLookup, lookupHistory } from "../src/history.js";
 
 for (const [path, field] of [["src/config.json", "blacklist"], ["all.json", "deny"]] as const) {
+  test(`cached history finds the first ${field} addition across range boundaries`, async () => {
+    const repo = mkdtempSync(join(tmpdir(), "misflag-ranges-"));
+    const git = (args: string[], input?: string): string =>
+      execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", input }).trim();
+    try {
+      git(["init", "-q", "-b", "main"]);
+      let stream = "";
+      for (let i = 0; i < 600; i++) {
+        const entries = i === 10 || i >= 590 ? ["evil.example"] : [];
+        const data = Buffer.from(JSON.stringify({ [field]: entries, allow: [`unused-${i}.example`] }));
+        stream += `commit refs/heads/main\ncommitter Fixture <fixture@example.invalid> ${1500000000 + i} +0000\ndata 1\nx\nM 100644 inline ${path}\ndata ${data.length}\n${data}\n`;
+      }
+      git(["fast-import", "--quiet"], stream);
+      const first = git(["rev-list", "--reverse", "HEAD"]).split("\n")[10];
+      const cache = join(repo, "cache");
+      mkdirSync(cache);
+      const sourceName = field === "blacklist" ? "MetaMask" : "Polkadot.js";
+      const name = field === "blacklist" ? "metamask.git" : "polkadot.git";
+      git(["clone", "--bare", repo, join(cache, name)]);
+      const result = await createHistoryLookup(cache)(sourceName, "evil.example");
+      assert.equal(result.status, "available");
+      if (result.status === "available") {
+        assert.equal(result.commit, first);
+        assert.equal(result.date, new Date(1500000010 * 1000).toISOString());
+      }
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
   test(`history finds the first ${field} addition before removal and readdition`, async () => {
     const repo = mkdtempSync(join(tmpdir(), "misflag-test-"));
     const git = (...args: string[]): string => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).trim();
