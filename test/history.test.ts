@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import { createHistoryLookup, lookupHistory } from "../src/history.js";
 
 for (const [path, field] of [["src/config.json", "blacklist"], ["all.json", "deny"]] as const) {
-  test(`history finds the first ${field} addition, before removal and readdition`, async () => {
+  test(`history finds the latest ${field} addition after removal and readdition`, async () => {
     const repo = mkdtempSync(join(tmpdir(), "misflag-test-"));
     const git = (...args: string[]): string => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).trim();
     try {
@@ -23,14 +23,15 @@ for (const [path, field] of [["src/config.json", "blacklist"], ["all.json", "den
         return git("rev-parse", "HEAD");
       };
       commit([], ["evil.example"]);
-      const first = commit([" EVIL.EXAMPLE "], []);
+      commit([" EVIL.EXAMPLE "], []);
       commit([], []);
-      commit(["evil.example"], []);
+      const latest = commit(["evil.example"], []);
+      commit(["evil.example"], ["evil.example"]);
       const result = await lookupHistory(repo, { path, field, url: "https://example.invalid/list" }, "evil.example");
       assert.deepEqual(result, {
-        status: "available", commit: first,
-        date: new Date(git("show", "-s", "--format=%cI", first)).toISOString(),
-        url: `https://example.invalid/list/commit/${first}`,
+        status: "available", commit: latest,
+        date: new Date(git("show", "-s", "--format=%cI", latest)).toISOString(),
+        url: `https://example.invalid/list/commit/${latest}`,
       });
       assert.deepEqual(await lookupHistory(repo, { path, field, url: "https://example.invalid/list" }, "absent.example"), {
         status: "unavailable", reason: "Matching entry was not found in list history",
@@ -44,7 +45,7 @@ for (const [path, field] of [["src/config.json", "blacklist"], ["all.json", "den
       git("clone", "--bare", "--filter=blob:none", pathToFileURL(repo).href, join(cache, name));
       const cached = await createHistoryLookup(cache)(sourceName, "evil.example");
       assert.equal(cached.status, "available");
-      if (cached.status === "available") assert.equal(cached.commit, first);
+      if (cached.status === "available") assert.equal(cached.commit, latest);
       if (field === "blacklist") {
         for (let i = 0; i < 256; i++) commit([], [`unused-${i}.example`]);
       }
@@ -73,7 +74,7 @@ test("missing Git reports unavailable and removes the incomplete clone", () => {
   }
 });
 
-test("history finds a recent entry in a long history of a large list within 10 seconds", async () => {
+test("history finds a recent entry in a long history of a large list within 5 seconds", async () => {
   const repo = mkdtempSync(join(tmpdir(), "misflag-perf-"));
   const git = (args: string[], input?: string): string =>
     execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", input, maxBuffer: 1 << 30 }).trim();
@@ -87,12 +88,37 @@ test("history finds a recent entry in a long history of a large list within 10 s
       stream += `commit refs/heads/main\ncommitter F <f@example.invalid> ${1500000000 + c} +0000\ndata 1\nx\nM 100644 inline src/config.json\ndata ${data.length}\n${data}\n`;
     }
     git(["fast-import", "--quiet"], stream);
+    const cache = join(repo, "cache");
+    mkdirSync(cache);
+    git(["clone", "--bare", repo, join(cache, "metamask.git")]);
     const started = Date.now();
-    const result = await lookupHistory(repo, { path: "src/config.json", field: "blacklist", url: "https://example.invalid/l" }, "added-599.example");
+    const result = await createHistoryLookup(cache)("MetaMask", "added-599.example");
     const seconds = (Date.now() - started) / 1000;
     assert.equal(result.status, "available");
-    assert.ok(seconds < 10, `lookup took ${seconds} s`);
+    assert.ok(seconds < 5, `lookup took ${seconds} s`);
   } finally {
     rmSync(repo, { recursive: true, force: true });
   }
 });
+
+for (const delay of [5000, 100]) {
+  test(`the overall deadline bounds Git commands taking ${delay} ms each`, () => {
+    const cache = mkdtempSync(join(tmpdir(), "misflag-deadline-"));
+    try {
+      const bin = join(cache, "bin");
+      mkdirSync(bin);
+      writeFileSync(join(bin, "git"), `#!${process.execPath}\nsetTimeout(() => {}, ${delay});\n`, { mode: 0o755 });
+      const script = `import { createHistoryLookup } from './dist/src/history.js';
+        console.log(JSON.stringify(await createHistoryLookup(process.argv[1])('MetaMask', 'evil.example')));`;
+      const started = Date.now();
+      const result = execFileSync(process.execPath, ["--input-type=module", "-e", script, cache], {
+        encoding: "utf8", env: { ...process.env, PATH: bin, MISFLAG_HISTORY_TIMEOUT: "0.25" },
+      });
+      assert.deepEqual(JSON.parse(result), { status: "unavailable", reason: "History lookup timed out" });
+      assert.ok(Date.now() - started < 2000);
+      assert.deepEqual(readdirSync(cache).filter((name) => name.startsWith("clone-")), []);
+    } finally {
+      rmSync(cache, { recursive: true, force: true });
+    }
+  });
+}

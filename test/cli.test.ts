@@ -128,6 +128,14 @@ test("unavailable history preserves a flag and every source", async () => {
   assert.match(d.out[0] ?? "", /Blockaid +Not checked +No access yet/);
 });
 
+test("a history timeout preserves the flag, exit code and JSON reason", async () => {
+  const d = { ...deps(), history: async () => ({ status: "unavailable" as const, reason: "History lookup timed out" }) };
+  assert.equal(await run(["check", "evil-wallet.com", "--history", "--json"], d), EXIT_FLAGGED);
+  const report = JSON.parse(d.out[0] ?? "") as { results: { status: string; firstSeen?: unknown }[] };
+  const flagged = report.results.find((result) => result.status === "flagged");
+  assert.deepEqual(flagged?.firstSeen, { status: "unavailable", reason: "History lookup timed out" });
+});
+
 test("clear and fuzzy matches do not request Git history", async () => {
   const d = { ...deps(), history: async (): Promise<never> => { throw new Error("Unexpected history lookup"); } };
   assert.equal(await run(["check", "example.com", "--history"], d), EXIT_CLEAR);
