@@ -1,3 +1,4 @@
+import { withHistory } from "../history.js";
 import { domainAndParents } from "../domain.js";
 import { SourceFetchError } from "../errors.js";
 import { describe, fetchJson, isRecord, stringArray } from "../fetch-json.js";
@@ -59,7 +60,7 @@ export function polkadotAdapter(url: string = POLKADOT_LIST_URL): Adapter {
     source: POLKADOT_SOURCE,
     async check(domain: string, ctx: AdapterContext): Promise<SourceResult> {
       try {
-        return matchPolkadot(domain, parsePolkadotList(await fetchJson(POLKADOT_SOURCE, url, ctx)));
+        return await withHistory(matchPolkadot(domain, parsePolkadotList(await fetchJson(POLKADOT_SOURCE, url, ctx))), ctx.history);
       } catch (err) {
         return { source: POLKADOT_SOURCE, status: "error", detail: describe(err) };
       }

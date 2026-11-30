@@ -1,3 +1,4 @@
+import { withHistory } from "../history.js";
 import { findSelfOrParent } from "../domain.js";
 import { SourceFetchError } from "../errors.js";
 import { describe, fetchJson, isRecord, stringArray } from "../fetch-json.js";
@@ -93,7 +94,7 @@ export function metamaskAdapter(url: string = METAMASK_CONFIG_URL): Adapter {
     source: METAMASK_SOURCE,
     async check(domain: string, ctx: AdapterContext): Promise<SourceResult> {
       try {
-        return matchMetaMask(domain, parseMetaMaskConfig(await fetchJson(METAMASK_SOURCE, url, ctx)));
+        return await withHistory(matchMetaMask(domain, parseMetaMaskConfig(await fetchJson(METAMASK_SOURCE, url, ctx))), ctx.history);
       } catch (err) {
         return { source: METAMASK_SOURCE, status: "error", detail: describe(err) };
       }

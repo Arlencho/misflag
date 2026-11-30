@@ -27,7 +27,7 @@ node dist/src/bin.js check example.com
 ## Usage
 
 ```sh
-misflag check <domain> [--json]
+misflag check <domain> [--json] [--history]
 ```
 
 The domain can be pasted as a URL. `https://www.Example.com:8443/path` is checked as `example.com`.
@@ -35,7 +35,7 @@ The domain can be pasted as a URL. `https://www.Example.com:8443/path` is checke
 ```text
 $ misflag check example.com
 Domain   example.com
-Checked  2026-11-29T22:50:49.851Z
+Checked  2026-11-29 23:50:49 Europe/Stockholm
 
 Source           Status       Detail
 ---------------  -----------  ------
@@ -61,6 +61,20 @@ Exit codes:
 | 2 | Error, for example invalid input or a list that could not be fetched |
 
 A flag always wins, so a run where one list flags the domain and another fails to load exits with 1.
+
+### History
+
+Use `misflag check example.com --history` to find when a matching blacklist or deny entry was first added. History is off by default and requires Git on PATH. Human output shows the commit date in Europe/Stockholm, a short commit ID and a link. With `--json`, flagged rows include `firstSeen` with `status: "available"`, `date` (ISO 8601 UTC), `commit` (full ID) and `url`. If history cannot be read, `firstSeen` has `status: "unavailable"` and a `reason`. The flag and exit code still stand.
+
+Only direct MetaMask and Polkadot.js matches trigger a lookup. For a subdomain, the lookup uses the matching parent entry. Fuzzy matches show "Not available" because they are not blacklist entries.
+
+The first lookup makes a blobless clone of the source repository's default branch history into `~/.cache/misflag/metamask.git` or `~/.cache/misflag/polkadot.git`. Later runs fetch updates. It fetches missing list files in ranges from oldest to newest and stops at the first addition. Searches run locally without downloading unrelated file contents. Each lookup has a 30 second deadline covering clone, fetch and search. Set `MISFLAG_HISTORY_TIMEOUT` to a positive number of seconds to override it. Invalid values use the default. At the deadline, history reports "History lookup timed out" while the flag and exit code stay unchanged. Entries added late in a large history can reach the deadline before their first addition is found. A membership bisect cannot establish the first addition because entries can be removed and added again. The cache can use substantial disk space. You can delete this cache at any time.
+
+The search follows the published branch's first-parent history and checks the relevant JSON field at candidate commits. It checks the parent too, so edits elsewhere in the JSON do not count as additions. If an entry was removed and added again, it reports the first addition as "Added <date> in commit <sha>". The date is the commit's recorded committer date. Rewritten history or changes to the list's file path can limit what is found. A fetch or lookup failure shows "Not available" instead of a date from a stale cache.
+
+A cold-cache measurement on 2026-11-30 for the recent MetaMask entry `725e-4c29-5133-c0inbase-list.pages.dev` returned "History lookup timed out" after 30.01 seconds. This measured the history reader with an empty temporary cache, including clone, fetch and search. It did not find an addition date.
+
+Library callers can pass `history: createHistoryLookup()` to `checkDomain`. Import `createHistoryLookup` from `misflag`; it also accepts a cache directory and an optional timeout in milliseconds as its second argument. Tests can inject a `HistoryLookup` function instead.
 
 ### Library
 
@@ -96,7 +110,7 @@ Limits to keep in mind:
 - The MetaMask wallet itself uses a hosted list that MetaMask builds from this config and other feeds. A domain that is clear in the public config can still be blocked in the wallet.
 - Polkadot.js path entries (`denySub`, for example a single account on a social site) are not used.
 - Lists change often. A result is only true for the time shown in `Checked`.
-- "When" in v0.1 means when the check ran. Showing when an entry was added to a list is planned.
+- History dates describe public list commits, not when a wallet started blocking a domain.
 
 ### Google Web Risk
 
@@ -121,7 +135,7 @@ Because `www.` is stripped, an entry that lists only `www.example.com` is not ma
 
 ## Privacy
 
-Misflag has no telemetry. The CLI downloads the two public list files from `raw.githubusercontent.com` on each run and, only with a key, sends the checked domain to Google Web Risk. Nothing else leaves your machine.
+Misflag has no telemetry. The CLI downloads the two public list files from `raw.githubusercontent.com` on each run and, only with a key, sends the checked domain to Google Web Risk. With `--history`, Git also downloads history from the matched source repositories on GitHub. The domain search runs locally and the domain is not sent as a history query.
 
 ## Abuse note
 

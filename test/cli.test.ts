@@ -18,7 +18,7 @@ test("exit 0 and a table for a clean domain", async () => {
   assert.equal(await run(["check", "https://www.Example.com/x"], d), EXIT_CLEAR);
   const text = d.out.join("\n");
   assert.match(text, /^Domain {3}example\.com$/m);
-  assert.match(text, /^Checked {2}2026-01-02T03:04:05\.000Z$/m);
+  assert.match(text, /^Checked {2}2026-01-02 04:04:05 Europe\/Stockholm$/m);
   assert.match(text, /^MetaMask {9}Clear {8}Not on blacklist/m);
   assert.match(text, /^Blockaid {9}Not checked {2}No access yet$/m);
   assert.match(text, /example\.com is clear on 2 of 2 checked lists\. 5 sources not checked\.$/);
@@ -99,4 +99,53 @@ test("compiled bin returns exit 2 for bad input without touching the network", (
   const version = spawnSync(process.execPath, [bin, "--version"], { encoding: "utf8" });
   assert.equal(version.status, 0);
   assert.equal(version.stdout.trim(), "0.1.0");
+});
+
+test("history is opt-in and reports the matching parent with UTC JSON dates", async () => {
+  const firstSeen = { status: "available" as const, date: "2020-07-01T12:00:00.000Z", commit: "a".repeat(40), url: "https://example.invalid/commit/a" };
+  const d = { ...deps(), history: async (source: string, entry: string) => {
+    assert.equal(source, "Polkadot.js");
+    assert.equal(entry, "scam-dot.com");
+    return firstSeen;
+  } };
+  await run(["check", "app.scam-dot.com", "--json"], d);
+  assert.ok(!d.out[0]?.includes("firstSeen"));
+  d.out.length = 0;
+  assert.equal(await run(["check", "app.scam-dot.com", "--history", "--json"], d), EXIT_FLAGGED);
+  const report = JSON.parse(d.out[0] ?? "") as { results: { firstSeen?: unknown }[] };
+  assert.deepEqual(report.results[1]?.firstSeen, firstSeen);
+  assert.equal(report.results[0]?.firstSeen, undefined);
+  d.out.length = 0;
+  await run(["check", "app.scam-dot.com", "--history"], d);
+  assert.match(d.out[0] ?? "", /Added 2020-07-01 14:00:00 Europe\/Stockholm in commit aaaaaaa/);
+  assert.ok(d.out[0]?.includes(firstSeen.url));
+});
+
+test("unavailable history preserves a flag and every source", async () => {
+  const d = { ...deps(), history: async () => ({ status: "unavailable" as const, reason: "Git is not installed or not on PATH" }) };
+  assert.equal(await run(["check", "evil-wallet.com", "--history"], d), EXIT_FLAGGED);
+  assert.match(d.out[0] ?? "", /Not available: Git is not installed/);
+  assert.match(d.out[0] ?? "", /Blockaid +Not checked +No access yet/);
+});
+
+test("a history timeout preserves the flag, exit code and JSON reason", async () => {
+  const d = { ...deps(), history: async () => ({ status: "unavailable" as const, reason: "History lookup timed out" }) };
+  assert.equal(await run(["check", "evil-wallet.com", "--history", "--json"], d), EXIT_FLAGGED);
+  const report = JSON.parse(d.out[0] ?? "") as { results: { status: string; firstSeen?: unknown }[] };
+  const flagged = report.results.find((result) => result.status === "flagged");
+  assert.deepEqual(flagged?.firstSeen, { status: "unavailable", reason: "History lookup timed out" });
+});
+
+test("clear and fuzzy matches do not request Git history", async () => {
+  const d = { ...deps(), history: async (): Promise<never> => { throw new Error("Unexpected history lookup"); } };
+  assert.equal(await run(["check", "example.com", "--history"], d), EXIT_CLEAR);
+  assert.equal(await run(["check", "opensea.xyz", "--history"], d), EXIT_FLAGGED);
+  assert.match(d.out[1] ?? "", /Not available: Fuzzy matches are not blacklist entries/);
+});
+
+test("a failed history reader does not turn a flagged source into an error", async () => {
+  const d = { ...deps(), history: async (): Promise<never> => { throw new Error("Fixture failure"); } };
+  assert.equal(await run(["check", "evil-wallet.com", "--history"], d), EXIT_FLAGGED);
+  assert.match(d.out[0] ?? "", /MetaMask +Flagged/);
+  assert.match(d.out[0] ?? "", /Not available: History lookup failed/);
 });

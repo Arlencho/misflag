@@ -31,3 +31,6 @@ export {
 } from "./check.js";
 export { formatTable, summaryLine } from "./format.js";
 export { VERSION } from "./version.js";
+
+export { createHistoryLookup, lookupHistory, type HistorySource } from "./history.js";
+export type { FirstSeen, HistoryLookup } from "./types.js";

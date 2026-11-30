@@ -4,7 +4,7 @@ import { UNCHECKED_SOURCES, uncheckedAdapter } from "./adapters/unchecked.js";
 import { webRiskAdapter } from "./adapters/webrisk.js";
 import { normaliseDomain } from "./domain.js";
 import { describe } from "./fetch-json.js";
-import type { Adapter, FetchLike, SourceResult } from "./types.js";
+import type { Adapter, FetchLike, HistoryLookup, SourceResult } from "./types.js";
 
 /** Overall outcome. Flagged wins over error, error wins over clear. */
 export type OverallStatus = "flagged" | "clear" | "error";
@@ -29,6 +29,7 @@ export interface CheckOptions {
   readonly now: () => Date;
   readonly adapters: readonly Adapter[];
   readonly timeoutMs?: number;
+  readonly history?: HistoryLookup | undefined;
 }
 
 export interface DefaultAdapterOptions {
@@ -62,7 +63,7 @@ export function summarise(results: readonly SourceResult[]): CheckReport["summar
 export async function checkDomain(input: string, opts: CheckOptions): Promise<CheckReport> {
   const domain = normaliseDomain(input);
   const checkedAt = opts.now().toISOString();
-  const ctx = { fetch: opts.fetch, timeoutMs: opts.timeoutMs ?? 30_000 };
+  const ctx = { fetch: opts.fetch, timeoutMs: opts.timeoutMs ?? 30_000, history: opts.history };
   const results = await Promise.all(
     opts.adapters.map(async (a): Promise<SourceResult> => {
       try {
