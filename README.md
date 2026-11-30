@@ -6,15 +6,27 @@ Misflag is an open-source checker for crypto teams. Give it a domain and it tell
 
 It is a small command line tool and a TypeScript library with zero runtime dependencies.
 
+## Status
+
+Misflag is early, at v0.1. Today it checks the public MetaMask and Polkadot.js lists, and it also checks Google Web Risk if you give it an API key. Next we want to show when an entry was added to a list, and to check more lists once their terms allow it.
+
 ## Install
 
-Requires Node.js 20 or later.
+You need Node.js 20 or later and git. Misflag is not on npm yet. The npm package comes later, and until then you can install it from GitHub or run it from a clone.
+
+To install the `misflag` command from GitHub, first pack the repository into a tarball and then install that file. The `prepare` script builds the code during the first step.
 
 ```sh
-npm install -g misflag
+npm pack --allow-git=all github:Arlencho/misflag
+npm install -g ./misflag-0.1.0.tgz
+misflag check example.com
 ```
 
-Or run it from a clone:
+npm 12 refuses to fetch from git unless you pass `--allow-git`. The tarball name includes the version, so if `npm pack` prints a different name, use that one. Recent npm releases may warn during the install that the `prepare` script is not allowed to run. You can ignore this because the tarball is already built.
+
+The shorter `npm install -g github:Arlencho/misflag` does not work yet. It stops with a "not found" error for `tsc`, because npm runs the build without installing the TypeScript compiler next to it.
+
+To run Misflag from a clone instead:
 
 ```sh
 git clone https://github.com/Arlencho/misflag.git
@@ -23,6 +35,8 @@ npm ci
 npm run build
 node dist/src/bin.js check example.com
 ```
+
+A clone does not put `misflag` on your PATH, so use `node dist/src/bin.js` wherever the examples below say `misflag`.
 
 ## Usage
 
