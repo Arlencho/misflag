@@ -37,8 +37,7 @@ export async function lookupHistory(repo: string, source: HistorySource, entry: 
 async function searchHistory(repo: string, source: HistorySource, entry: string, revisions: string[]): Promise<FirstSeen> {
   const escaped = entry.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
     .replace(/[a-z]/gi, (letter) => `[${letter.toLowerCase()}${letter.toUpperCase()}]`);
-  const pattern = `"${source.field}"[[:space:]]*:[[:space:]]*\\[([^]]|[[:space:]])*"[[:space:]]*(\\*\\.)?${escaped}[[:space:]]*"`;
-  const commits = await git(["-C", repo, "log", "--first-parent", "--reverse", "--format=%H", "--pickaxe-regex", `-S${pattern}`, ...revisions, "--", source.path]);
+  const commits = await git(["-C", repo, "log", "--first-parent", "--reverse", "--format=%H", `-G${escaped}`, ...revisions, "--", source.path]);
   for (const commit of commits.split("\n").filter(Boolean)) {
     if (!(await git(["-C", repo, "ls-tree", commit, "--", source.path]))) continue;
     const raw: unknown = JSON.parse(await git(["-C", repo, "show", `${commit}:${source.path}`]));

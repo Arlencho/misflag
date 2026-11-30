@@ -72,3 +72,27 @@ test("missing Git reports unavailable and removes the incomplete clone", () => {
     rmSync(cache, { recursive: true, force: true });
   }
 });
+
+test("history finds a recent entry in a long history of a large list within 10 seconds", async () => {
+  const repo = mkdtempSync(join(tmpdir(), "misflag-perf-"));
+  const git = (args: string[], input?: string): string =>
+    execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", input, maxBuffer: 1 << 30 }).trim();
+  try {
+    git(["init", "-q", "-b", "main"]);
+    const list = Array.from({ length: 20000 }, (_, i) => `old-${i}.example`);
+    let stream = "";
+    for (let c = 0; c < 600; c++) {
+      list.push(`added-${c}.example`);
+      const data = Buffer.from(JSON.stringify({ blacklist: list }, null, 2));
+      stream += `commit refs/heads/main\ncommitter F <f@example.invalid> ${1500000000 + c} +0000\ndata 1\nx\nM 100644 inline src/config.json\ndata ${data.length}\n${data}\n`;
+    }
+    git(["fast-import", "--quiet"], stream);
+    const started = Date.now();
+    const result = await lookupHistory(repo, { path: "src/config.json", field: "blacklist", url: "https://example.invalid/l" }, "added-599.example");
+    const seconds = (Date.now() - started) / 1000;
+    assert.equal(result.status, "available");
+    assert.ok(seconds < 10, `lookup took ${seconds} s`);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
