@@ -39,7 +39,7 @@ async function git(args: string[], input?: string, deadline = Infinity): Promise
   }
 }
 
-/** Searches the published branch from its newest commit, checking membership in the requested field. */
+/** Searches the published branch from its oldest commit, checking membership in the requested field. */
 export async function lookupHistory(repo: string, source: HistorySource, entry: string): Promise<FirstSeen> {
   return searchHistory(repo, source, entry, ["HEAD"]);
 }
@@ -55,7 +55,7 @@ async function searchHistory(repo: string, source: HistorySource, entry: string,
   };
   const escaped = entry.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
     .replace(/[a-z]/gi, (letter) => `[${letter.toLowerCase()}${letter.toUpperCase()}]`);
-  const commits = await run(["-C", repo, "log", "--first-parent", "--format=%H", `-G${escaped}`, ...revisions, "--", source.path]);
+  const commits = await run(["-C", repo, "log", "--first-parent", "--reverse", "--format=%H", `-G${escaped}`, ...revisions, "--", source.path]);
   for (const commit of commits.split("\n").filter(Boolean)) {
     if (!(await contains(commit))) continue;
     const parents = await run(["-C", repo, "show", "-s", "--format=%P", commit]);
@@ -95,11 +95,11 @@ export function createHistoryLookup(cacheDir: string = join(homedir(), ".cache",
         }
       }
       await run(["-C", repo, "symbolic-ref", "HEAD", "refs/heads/history"]);
-      const commits = (await run(["-C", repo, "rev-list", "--first-parent", "HEAD", "--", source.path])).split("\n").filter(Boolean);
+      const commits = (await run(["-C", repo, "rev-list", "--first-parent", "--reverse", "HEAD", "--", source.path])).split("\n").filter(Boolean);
       for (let offset = 0; offset < commits.length; offset += 256) {
-        const tip = commits[offset];
+        const tip = commits[Math.min(offset + 255, commits.length - 1)];
         if (!tip) continue;
-        const previous = commits[offset + 256];
+        const previous = commits[offset - 1];
         const revisions = previous ? [tip, `^${previous}`] : [tip];
         const objects = await run(["-C", repo, "rev-list", "--first-parent", "--objects", "--missing=print", ...revisions, "--", source.path]);
         const missing = objects.split("\n").filter((line) => line.startsWith("?")).map((line) => line.slice(1));

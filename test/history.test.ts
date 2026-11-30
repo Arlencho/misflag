@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import { createHistoryLookup, lookupHistory } from "../src/history.js";
 
 for (const [path, field] of [["src/config.json", "blacklist"], ["all.json", "deny"]] as const) {
-  test(`history finds the latest ${field} addition after removal and readdition`, async () => {
+  test(`history finds the first ${field} addition before removal and readdition`, async () => {
     const repo = mkdtempSync(join(tmpdir(), "misflag-test-"));
     const git = (...args: string[]): string => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).trim();
     try {
@@ -23,15 +23,15 @@ for (const [path, field] of [["src/config.json", "blacklist"], ["all.json", "den
         return git("rev-parse", "HEAD");
       };
       commit([], ["evil.example"]);
-      commit([" EVIL.EXAMPLE "], []);
+      const first = commit([" EVIL.EXAMPLE "], []);
       commit([], []);
-      const latest = commit(["evil.example"], []);
+      commit(["evil.example"], []);
       commit(["evil.example"], ["evil.example"]);
       const result = await lookupHistory(repo, { path, field, url: "https://example.invalid/list" }, "evil.example");
       assert.deepEqual(result, {
-        status: "available", commit: latest,
-        date: new Date(git("show", "-s", "--format=%cI", latest)).toISOString(),
-        url: `https://example.invalid/list/commit/${latest}`,
+        status: "available", commit: first,
+        date: new Date(git("show", "-s", "--format=%cI", first)).toISOString(),
+        url: `https://example.invalid/list/commit/${first}`,
       });
       assert.deepEqual(await lookupHistory(repo, { path, field, url: "https://example.invalid/list" }, "absent.example"), {
         status: "unavailable", reason: "Matching entry was not found in list history",
@@ -45,7 +45,7 @@ for (const [path, field] of [["src/config.json", "blacklist"], ["all.json", "den
       git("clone", "--bare", "--filter=blob:none", pathToFileURL(repo).href, join(cache, name));
       const cached = await createHistoryLookup(cache)(sourceName, "evil.example");
       assert.equal(cached.status, "available");
-      if (cached.status === "available") assert.equal(cached.commit, latest);
+      if (cached.status === "available") assert.equal(cached.commit, first);
       if (field === "blacklist") {
         for (let i = 0; i < 256; i++) commit([], [`unused-${i}.example`]);
       }
