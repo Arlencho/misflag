@@ -19,18 +19,26 @@ const SOURCES: Readonly<Record<string, HistorySource>> = {
   "Polkadot.js": { url: "https://github.com/polkadot-js/phishing", path: "all.json", field: "deny" },
 };
 
-async function git(args: string[]): Promise<string> {
-  const { stdout } = await exec("git", args, {
+async function git(args: string[], input?: string): Promise<string> {
+  const pending = exec("git", args, {
     encoding: "utf8", timeout: 600_000, maxBuffer: 64 * 1024 * 1024,
     env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
   });
+  pending.child.stdin?.end(input);
+  const { stdout } = await pending;
   return stdout.trim();
 }
 
 /** Searches the published branch from its root, checking membership in the requested field. */
 export async function lookupHistory(repo: string, source: HistorySource, entry: string): Promise<FirstSeen> {
-  const escaped = entry.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const commits = await git(["-C", repo, "log", "--first-parent", "--reverse", "--format=%H", "--regexp-ignore-case", `-G${escaped}|"${source.field}"`, "HEAD", "--", source.path]);
+  return searchHistory(repo, source, entry, ["HEAD"]);
+}
+
+async function searchHistory(repo: string, source: HistorySource, entry: string, revisions: string[]): Promise<FirstSeen> {
+  const escaped = entry.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    .replace(/[a-z]/gi, (letter) => `[${letter.toLowerCase()}${letter.toUpperCase()}]`);
+  const pattern = `"${source.field}"[[:space:]]*:[[:space:]]*\\[([^]]|[[:space:]])*"[[:space:]]*(\\*\\.)?${escaped}[[:space:]]*"`;
+  const commits = await git(["-C", repo, "log", "--first-parent", "--reverse", "--format=%H", "--pickaxe-regex", `-S${pattern}`, ...revisions, "--", source.path]);
   for (const commit of commits.split("\n").filter(Boolean)) {
     if (!(await git(["-C", repo, "ls-tree", commit, "--", source.path]))) continue;
     const raw: unknown = JSON.parse(await git(["-C", repo, "show", `${commit}:${source.path}`]));
@@ -60,7 +68,7 @@ export function createHistoryLookup(cacheDir: string = join(homedir(), ".cache",
       } else {
         const temporary = await mkdtemp(join(cacheDir, "clone-"));
         try {
-          await git(["clone", "--bare", "--single-branch", "--no-tags", source.url, temporary]);
+          await git(["clone", "--bare", "--single-branch", "--no-tags", "--filter=blob:none", source.url, temporary]);
           await git(["-C", temporary, "fetch", "--no-tags", "origin", "+HEAD:refs/heads/history"]);
           await rename(temporary, repo);
         } finally {
@@ -68,7 +76,22 @@ export function createHistoryLookup(cacheDir: string = join(homedir(), ".cache",
         }
       }
       await git(["-C", repo, "symbolic-ref", "HEAD", "refs/heads/history"]);
-      return await lookupHistory(repo, source, entry);
+      const commits = (await git(["-C", repo, "rev-list", "--first-parent", "--reverse", "HEAD", "--", source.path])).split("\n").filter(Boolean);
+      for (let offset = 0; offset < commits.length; offset += 256) {
+        const tip = commits[Math.min(offset + 255, commits.length - 1)];
+        if (!tip) continue;
+        const previous = commits[offset - 1];
+        const revisions = previous ? [tip, `^${previous}`] : [tip];
+        const objects = await git(["-C", repo, "rev-list", "--first-parent", "--objects", "--missing=print", ...revisions, "--", source.path]);
+        const missing = objects.split("\n").filter((line) => line.startsWith("?")).map((line) => line.slice(1));
+        if (missing.length > 0) {
+          // Promised blobs need the same negotiation mode as Git's lazy fetch.
+          await git(["-C", repo, "-c", "fetch.negotiationAlgorithm=noop", "fetch", "--no-tags", "--no-write-fetch-head", "--recurse-submodules=no", "--filter=blob:none", "--stdin", "origin"], missing.join("\n") + "\n");
+        }
+        const result = await searchHistory(repo, source, entry, revisions);
+        if (result.status === "available") return result;
+      }
+      return { status: "unavailable", reason: "Matching entry was not found in list history" };
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
       return { status: "unavailable", reason: code === "ENOENT" ? "Git is not installed or not on PATH" : "Could not read or update Git history" };

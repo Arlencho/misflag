@@ -4,7 +4,8 @@ import { mkdtempSync, mkdirSync, readdirSync, writeFileSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { lookupHistory } from "../src/history.js";
+import { pathToFileURL } from "node:url";
+import { createHistoryLookup, lookupHistory } from "../src/history.js";
 
 for (const [path, field] of [["src/config.json", "blacklist"], ["all.json", "deny"]] as const) {
   test(`history finds the first ${field} addition, before removal and readdition`, async () => {
@@ -22,7 +23,7 @@ for (const [path, field] of [["src/config.json", "blacklist"], ["all.json", "den
         return git("rev-parse", "HEAD");
       };
       commit([], ["evil.example"]);
-      const first = commit(["evil.example"], []);
+      const first = commit([" EVIL.EXAMPLE "], []);
       commit([], []);
       commit(["evil.example"], []);
       const result = await lookupHistory(repo, { path, field, url: "https://example.invalid/list" }, "evil.example");
@@ -34,6 +35,23 @@ for (const [path, field] of [["src/config.json", "blacklist"], ["all.json", "den
       assert.deepEqual(await lookupHistory(repo, { path, field, url: "https://example.invalid/list" }, "absent.example"), {
         status: "unavailable", reason: "Matching entry was not found in list history",
       });
+      const cache = join(repo, "cache");
+      mkdirSync(cache);
+      git("config", "uploadpack.allowFilter", "true");
+      git("config", "uploadpack.allowAnySHA1InWant", "true");
+      const name = field === "blacklist" ? "metamask.git" : "polkadot.git";
+      const sourceName = field === "blacklist" ? "MetaMask" : "Polkadot.js";
+      git("clone", "--bare", "--filter=blob:none", pathToFileURL(repo).href, join(cache, name));
+      const cached = await createHistoryLookup(cache)(sourceName, "evil.example");
+      assert.equal(cached.status, "available");
+      if (cached.status === "available") assert.equal(cached.commit, first);
+      if (field === "blacklist") {
+        for (let i = 0; i < 256; i++) commit([], [`unused-${i}.example`]);
+      }
+      const later = commit(["later.example"], []);
+      const refreshed = await createHistoryLookup(cache)(sourceName, "later.example");
+      assert.equal(refreshed.status, "available");
+      if (refreshed.status === "available") assert.equal(refreshed.commit, later);
     } finally {
       rmSync(repo, { recursive: true, force: true });
     }

@@ -68,7 +68,7 @@ Use `misflag check example.com --history` to find when a matching blacklist or d
 
 Only direct MetaMask and Polkadot.js matches trigger a lookup. For a subdomain, the lookup uses the matching parent entry. Fuzzy matches show "Not available" because they are not blacklist entries.
 
-The first lookup clones the source repository's full default branch history into `~/.cache/misflag/metamask.git` or `~/.cache/misflag/polkadot.git`. Later runs fetch updates. Full blobs keep searches local and avoid a separate download for every historical file, but the initial clone can take several minutes and substantial disk space. Each Git command has a ten minute timeout. You can delete this cache at any time.
+The first lookup makes a blobless clone of the source repository's default branch history into `~/.cache/misflag/metamask.git` or `~/.cache/misflag/polkadot.git`. Later runs fetch updates. It fetches missing list files in small chronological ranges and stops at the first addition. Searches run locally without downloading unrelated file contents. The initial lookup can take a long time and substantial disk space, especially for recently added entries in a large repository. Each Git command has a ten minute timeout. You can delete this cache at any time.
 
 The search follows the published branch's first-parent history and checks the relevant JSON field at candidate commits. It reports the earliest addition still present in that history, even if the entry was later removed and added again. The date is the commit's recorded committer date. Rewritten history or changes to the list's file path can limit what is found. A fetch or lookup failure shows "Not available" instead of a date from a stale cache.
 
