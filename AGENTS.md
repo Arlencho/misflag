@@ -15,6 +15,9 @@ Conventions for anyone changing this repository.
 - Times shown to people use Europe/Stockholm. JSON uses ISO 8601 UTC
 
 ## Writing rules
+- Write so the text reads like a fluent human maintainer wrote it. Prefer short connected prose over fragmented bullet lists, and smooth any mechanical sounding doc text you touch
+- No filler intros or outros, no "it is worth noting" and no padding lists out to three. Avoid words like seamless, robust, leverage, comprehensive and delve
+- No emoji, no bold on every line and no heading for every two sentences
 - No em dash, no en dash and no " -- " in code, comments, docs, commits or PR text
 - No AI model or vendor names in commits, PR text, issues or code comments, and no Co-Authored-By trailers
 - Commit as Arlen Rios with the GitHub noreply address already in git config. Never use a personal email
