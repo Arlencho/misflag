@@ -24,7 +24,7 @@ misflag check example.com
 
 npm 12 refuses to fetch from git unless you pass `--allow-git`. The tarball name includes the version, so if `npm pack` prints a different name, use that one. Recent npm releases may warn during the install that the `prepare` script is not allowed to run. You can ignore this because the tarball is already built.
 
-The shorter `npm install -g github:Arlencho/misflag` does not work yet. It stops with a "not found" error for `tsc`, because npm runs the build without installing the TypeScript compiler next to it.
+The shorter `npm install -g github:Arlencho/misflag` does not work as written yet. npm 10 and 11 stop with a "not found" error for `tsc` because they run the build without installing the TypeScript compiler next to it, and npm 12 refuses the git fetch. Adding `--allow-git=all` makes the one step form work on npm 12 only, so use the two commands above if you are unsure of your version.
 
 To run Misflag from a clone instead:
 
